@@ -1,4 +1,8 @@
 
+v2.2.3
+
+- Redact GPU device ids from the log (PR #3)
+
 v2.2.2
 
 Platform information is now included by default, because it's critical for the
