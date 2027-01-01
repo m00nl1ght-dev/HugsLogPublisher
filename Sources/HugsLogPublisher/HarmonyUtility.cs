@@ -14,6 +14,11 @@ internal static class HarmonyUtility
 {
     private const int DefaultPatchPriority = 400;
 
+    // looked up by name because they only exist in newer Harmony versions (2.4 and 3.0 for inner finalizers)
+    private static readonly FieldInfo InnerPrefixes = typeof(HarmonyLib.Patches).GetField("InnerPrefixes");
+    private static readonly FieldInfo InnerPostfixes = typeof(HarmonyLib.Patches).GetField("InnerPostfixes");
+    private static readonly FieldInfo InnerFinalizers = typeof(HarmonyLib.Patches).GetField("InnerFinalizers");
+
     /// <summary>
     /// Produces a human-readable list of all methods patched by all Harmony instances and their respective patches.
     /// </summary>
@@ -85,6 +90,36 @@ internal static class HarmonyUtility
                         EnsureEndsWithSpace(builder);
                         builder.Append("TRANS: ");
                         AppendPatchList(patches.Transpilers, builder);
+                    }
+
+                    // write finalizers
+                    if (patches.Finalizers is { Count: > 0 })
+                    {
+                        EnsureEndsWithSpace(builder);
+                        builder.Append("FIN: ");
+                        AppendPatchList(patches.Finalizers, builder);
+                    }
+
+                    // write infixes
+                    if (GetInfixes(patches, InnerPrefixes) is { Count: > 0 } innerPrefixes)
+                    {
+                        EnsureEndsWithSpace(builder);
+                        builder.Append("PRE-inner: ");
+                        AppendPatchList(innerPrefixes, builder);
+                    }
+
+                    if (GetInfixes(patches, InnerPostfixes) is { Count: > 0 } innerPostfixes)
+                    {
+                        EnsureEndsWithSpace(builder);
+                        builder.Append("post-inner: ");
+                        AppendPatchList(innerPostfixes, builder);
+                    }
+
+                    if (GetInfixes(patches, InnerFinalizers) is { Count: > 0 } innerFinalizers)
+                    {
+                        EnsureEndsWithSpace(builder);
+                        builder.Append("FIN-inner: ");
+                        AppendPatchList(innerFinalizers, builder);
                     }
                 }
                 else
@@ -169,7 +204,16 @@ internal static class HarmonyUtility
         return patches != null &&
                ((patches.Prefixes != null && patches.Prefixes.Count != 0) ||
                 (patches.Postfixes != null && patches.Postfixes.Count != 0) ||
-                (patches.Transpilers != null && patches.Transpilers.Count != 0));
+                (patches.Transpilers != null && patches.Transpilers.Count != 0) ||
+                (patches.Finalizers != null && patches.Finalizers.Count != 0) ||
+                GetInfixes(patches, InnerPrefixes) is { Count: > 0 } ||
+                GetInfixes(patches, InnerPostfixes) is { Count: > 0 } ||
+                GetInfixes(patches, InnerFinalizers) is { Count: > 0 });
+    }
+
+    private static ICollection<Patch> GetInfixes(HarmonyLib.Patches patches, FieldInfo field)
+    {
+        return field?.GetValue(patches) as ICollection<Patch>;
     }
 
     private static void EnsureEndsWithSpace(StringBuilder builder)
